@@ -49,3 +49,6 @@ logs/
 # Temporary files
 *.tmp
 *.temp
+
+# Generated test coverage reports
+coverage/
