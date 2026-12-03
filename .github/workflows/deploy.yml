@@ -1,0 +1,78 @@
+
+name: Recipe Sharing CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Recipe Sharing code
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js for Recipe Sharing
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: |
+          backend/package-lock.json
+          frontend/package-lock.json
+
+    - name: Install Recipe Sharing backend dependencies
+      run: |
+        cd backend
+        npm ci
+
+    - name: Install Recipe Sharing frontend dependencies
+      run: |
+        cd frontend
+        npm ci
+
+    - name: Test Recipe Sharing API
+      run: |
+        cd backend
+        npm test
+
+    - name: Test Recipe Sharing frontend
+      run: |
+        cd frontend
+        npm test
+
+    - name: Authenticate to Google Cloud
+      if: success() && github.event_name == 'push'
+      uses: google-github-actions/auth@v2
+      with:
+        credentials_json: ${{ secrets.GCP_SA_KEY }}
+        project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+    - name: Set up Google Cloud CLI
+      if: success() && github.event_name == 'push'
+      uses: google-github-actions/setup-gcloud@v2
+      with:
+        project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+    - name: Build and deploy Recipe Sharing backend
+      if: success() && github.event_name == 'push'
+      run: |
+        gcloud builds submit \
+          --config=cloudbuild-backend.yaml \
+          --project=${{ secrets.GCP_PROJECT_ID }} .
+
+    - name: Build and deploy Recipe Sharing frontend
+      if: success() && github.event_name == 'push'
+      run: |
+        gcloud builds submit \
+          --config=cloudbuild-frontend.yaml \
+          --project=${{ secrets.GCP_PROJECT_ID }} .
+
+    - name: Get Recipe Sharing URLs
+      if: success() && github.event_name == 'push'
+      run: |
+        echo "Recipe Sharing Backend: $(gcloud run services describe recipe-backend --region=${{ secrets.GCP_REGION }} --format='value(status.url)')"
+        echo "Recipe Sharing Frontend: $(gcloud run services describe recipe-frontend --region=${{ secrets.GCP_REGION }} --format='value(status.url)')"

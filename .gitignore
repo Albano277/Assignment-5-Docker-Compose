@@ -52,3 +52,6 @@ logs/
 
 # Generated test coverage reports
 coverage/
+
+# Google Cloud authentication credentials
+gha-creds-*.json
